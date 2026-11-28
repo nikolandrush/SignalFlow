@@ -63,6 +63,7 @@ erDiagram
 | Domain | `domains` | Аналитический домен (конфигурация, не enum) | `config` JSONB — пороги cascade, веса clustering |
 | Topic | `topics` | Тема в рамках домена | multi-label через `article_topics` |
 | Entity | `entities` | NER-сущность | `canonical_key` unique — алиасинг на уровне данных |
+| — (§3) | `article_domains` | Per-domain результат раннего domain gate | §3 — не единый `domain_gate_passed`/`domain_determination_method` на статье (см. Amendments Phase 3) |
 | ArticleTopic | `article_topics` | M2M статья↔тема | §6 — не единичный `topic_id` |
 | — | `article_entities` | M2M статья↔сущность | `mention_count`, не просто факт наличия |
 | ArticleClusterMembership | `article_cluster_memberships` | M2M статья↔кластер | §6 — не единичный `cluster_id` |
@@ -163,6 +164,39 @@ Postgres — source of truth; Qdrant хранит только векторы, �
   же связи — ответственность бизнес-логики Phase 5 (upsert-по-факту), не
   БД. Основание то же: нет данных, что без constraint'а возникнут реальные
   дубли, добавление "на всякий случай" не обосновано.
+
+## Amendments, применённые в Phase 3
+
+Реализация ingestion (Phase 3, §13 "универсальный Source Registry") вскрыла
+два реальных несоответствия провизорной схемы, не замеченные при разборе
+Phase 1 — оба исправлены сразу, по той же логике "дёшево и реально
+обосновано" (§18: "если возникает неоднозначность, которую можно разрешить
+анализом кода... сделай такую проверку самостоятельно"):
+
+1. **`Article.domain_determination_method`/`domain_gate_passed` → таблица
+   `article_domains`.** Одна пара столбцов на статье предполагает ровно один
+   результат gate на статью, но §3 прямо требует: "источник может быть
+   связан с несколькими доменами" — значит и gate должен давать результат
+   per (article, domain), а не один раз на статью. Реализация domain gate
+   (`ingestion/domain_gate.py`) немедленно натолкнулась на эту
+   невозможность и была исправлена заменой на M2M-таблицу `article_domains`
+   (article_id, domain_id, determination_method, passed, confidence),
+   зеркалирующую уже существующий паттерн `article_topics`/
+   `article_cluster_memberships`. Миграция
+   `2a45dfe17cda_phase_3_per_domain_gate_result_source_.py`.
+2. **`Source.key`.** `Domain`/`Topic` уже имели стабильный человекочитаемый
+   `key` для конфигурационно-управляемого upsert, у `Source` его не было —
+   пропуск согласованности, обнаруженный при реализации идемпотентной
+   загрузки `config/sources.yaml` (`ingestion/config_loader.py`:
+   "повторный запуск этапа не должен создавать дубли", §4). Добавлен
+   `Source.key` (unique), той же миграцией.
+
+Также при реализации обнаружено, что `canonical_sources.primary_article_id`
+(FK с `use_alter=True` для разрыва циклической зависимости) был объявлен в
+модели с Phase 2, но **никогда не применялся к БД** — предыдущие
+автогенерации молча не включали его (unnamed constraint). Той же миграцией
+Phase 3 FK наконец создан с явным именем
+(`fk_canonical_sources_primary_article_id`).
 
 ## Amendments, применённые в Phase 1
 

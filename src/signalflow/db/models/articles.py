@@ -64,11 +64,6 @@ class Article(TimestampMixin, Base):
     content_hash: Mapped[str | None] = mapped_column(String(128), index=True)
     simhash: Mapped[str | None] = mapped_column(String(128), index=True)
 
-    domain_determination_method: Mapped[DomainDeterminationMethod | None] = mapped_column(
-        Enum(DomainDeterminationMethod, name="domain_determination_method", create_type=False)
-    )
-    domain_gate_passed: Mapped[bool] = mapped_column(default=True, nullable=False)
-
     processing_status: Mapped[ProcessingStatus] = mapped_column(
         Enum(ProcessingStatus, name="processing_status"),
         default=ProcessingStatus.PENDING,
@@ -78,6 +73,37 @@ class Article(TimestampMixin, Base):
     metadata_: Mapped[dict] = mapped_column("metadata", JSONB, default=dict, nullable=False)
 
     __table_args__ = (UniqueConstraint("source_id", "url", name="uq_article_source_url"),)
+
+
+class ArticleDomain(TimestampMixin, Base):
+    """Per-domain early domain-gate result (spec section 3).
+
+    Phase 1 had put a single global `domain_determination_method`/
+    `domain_gate_passed` pair directly on Article. Implementing the gate in
+    Phase 3 exposed that this does not fit spec section 3's explicit
+    requirement that "источник может быть связан с несколькими доменами" —
+    a source (and therefore an article from it) can legitimately pass the
+    gate for several domains at once, each via its own determination method
+    and confidence. This many-to-many table replaces those two columns,
+    mirroring the ArticleTopic/ArticleClusterMembership pattern used
+    elsewhere for the same reason (see docs/DATA_MODEL.md amendments)."""
+
+    __tablename__ = "article_domains"
+    __table_args__ = (UniqueConstraint("article_id", "domain_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    article_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("articles.id", ondelete="CASCADE"), nullable=False
+    )
+    domain_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("domains.id", ondelete="CASCADE"), nullable=False
+    )
+    determination_method: Mapped[DomainDeterminationMethod] = mapped_column(
+        Enum(DomainDeterminationMethod, name="domain_determination_method", create_type=False),
+        nullable=False,
+    )
+    passed: Mapped[bool] = mapped_column(nullable=False)
+    confidence: Mapped[float | None] = mapped_column(Float)
 
 
 class ArticleTopic(TimestampMixin, Base):

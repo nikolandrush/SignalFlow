@@ -1,1 +1,3 @@
-"""Source ingestion: Source Registry and per-source adapters (spec §13, Phase 3)."""
+"""Source ingestion: Source Registry (config_loader.py, registry.py),
+per-source adapters (adapters/), the early domain gate (domain_gate.py) and
+pipeline stage 1 orchestration (service.py) — spec section 13, Phase 3."""

@@ -9,7 +9,13 @@ from signalflow.db.models.analysis import (
     Scenario,
 )
 from signalflow.db.models.argument_graph import ArgumentEdge, ArgumentNode, Evidence
-from signalflow.db.models.articles import Article, ArticleEntity, ArticleTopic, CanonicalSource
+from signalflow.db.models.articles import (
+    Article,
+    ArticleDomain,
+    ArticleEntity,
+    ArticleTopic,
+    CanonicalSource,
+)
 from signalflow.db.models.clustering import (
     ArticleClusterMembership,
     ClusterHistory,
@@ -30,6 +36,7 @@ __all__ = [
     "ArgumentNode",
     "Evidence",
     "Article",
+    "ArticleDomain",
     "ArticleEntity",
     "ArticleTopic",
     "CanonicalSource",
