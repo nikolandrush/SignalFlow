@@ -1,5 +1,87 @@
 # Implementation Log
 
+## 2026-11-28 — Phase 3 (Ingestion & Source Registry)
+
+### Что сделано
+
+- **Source Registry** (`ingestion/config_loader.py`, `ingestion/registry.py`):
+  источники — конфигурация (YAML, `config/sources.yaml`), не код. Upsert
+  идемпотентен по новому `Source.key`. `build_adapter()` выбирает механизм
+  получения (`rss`/`telegram_html`) из `Source.config["adapter"]` —
+  независимо от `source_group` (§2.1): один и тот же механизм может
+  обслуживать официальный источник, агрегатор или агентурную сеть.
+- **Адаптеры** (`ingestion/adapters/`): `RSSAdapter` и `TelegramHTMLAdapter`,
+  оба адаптированы из прочитанных напрямую (не из Phase 0 инвентаризации —
+  `src/parsers/*.py` SPEKTR не входил в тот обзор) модулей SPEKTR
+  `src/parsers/rss_parser.py` и `telegram_parser.py` (§18: "не копируй код
+  без проверки"). Telegram-адаптер реализует только публичный HTML-mirror
+  (`t.me/s/<channel>`) — путь через Telethon-сессию (API id/hash,
+  авторизованная сессия) НЕ перенесён: credentials для него не существуют в
+  этом окружении, а §18 запрещает предполагать их наличие. Явно
+  задокументированное ограничение: mirror отдаёт только ~20 последних
+  постов без пагинации — не годится для исторического backfill.
+- **Domain gate** (`ingestion/domain_gate.py`, формализует ADR-0009):
+  статический путь — копирует `SourceDomain` источника как есть; динамический
+  — keyword-overlap правило (`score_domain_match`, чистая функция, покрыта
+  unit-тестами) по `Domain.config["gate_keywords"]`/`gate_min_match_ratio`.
+- **Pipeline stage 1** (`ingestion/service.py`, `ingest_source()`):
+  фетч → идемпотентный upsert по `uq_article_source_url` → domain gate →
+  запись `SourceObservation` (ingestion latency), если `published_at`
+  известен.
+- **Amendment к схеме** (детали — `docs/DATA_MODEL.md`, "Amendments Phase 3"):
+  реализация domain gate вскрыла, что единственная пара столбцов
+  `Article.domain_determination_method`/`domain_gate_passed` не может
+  выразить multi-domain требование §3 — заменена M2M-таблицей
+  `article_domains`. Также добавлен `Source.key` (согласованность с
+  `Domain.key`/`Topic.key`) и наконец применён ранее не применявшийся FK
+  `canonical_sources.primary_article_id` (объявлен в Phase 2, молча
+  пропущен автогенерацией). Миграция:
+  `2a45dfe17cda_phase_3_per_domain_gate_result_source_.py`.
+- Новая зависимость `beautifulsoup4` (очистка HTML в RSS/Telegram-контенте,
+  переиспользованный паттерн SPEKTR) и `pyyaml` (уже была транзитивной,
+  зафиксирована как прямая зависимость для Source Registry config).
+
+### Тесты
+
+- `tests/unit/test_rss_adapter.py` (6), `test_telegram_adapter.py` (7),
+  `test_domain_gate.py` (5) — чистые/мокнутые через `httpx.MockTransport`,
+  без сети.
+- `tests/integration/test_ingestion_pipeline.py` (3) — реальный Postgres:
+  статический gate, динамический gate (включая проверку "домен без
+  keyword-пересечения не получает строку"), идемпотентность повторного
+  запуска.
+- `tests/integration/test_source_registry.py` (2) — парсинг
+  `config/sources.yaml`, идемпотентность `sync_sources_to_db`.
+- Добавлена fixture `db_session` в `tests/conftest.py` (прямой `AsyncSession`
+  без прохождения через HTTP-слой, с truncate затронутых таблиц после теста).
+
+### Проверки, пройденные на этом шаге
+
+- `uv run pytest` — 29/29 (было 5 до Phase 3).
+- `uv run ruff check src tests alembic` — чисто (после автофикса
+  `timezone.utc` → `UTC` в новых тестах).
+- `uv run mypy src` — чисто, 40 файлов.
+- `uv run alembic upgrade head` — применилось чисто, схема проверена `\d`.
+
+### Репозиторий
+
+- Ветка `phase-3-ingestion` от `dev`. PR создаётся и мержится мной
+  (gh CLI авторизован как `nikolandrush`, по указанию пользователя) —
+  в `main` при этом ничего не мержится до отдельного запроса пользователя.
+
+### Что осталось
+
+- Normalization/canonical URL/hashing (pipeline stage 2–3, Phase 4) — ещё
+  не реализованы; `Article.content_hash`/`simhash` остаются пустыми после
+  ingestion.
+- Никакого CLI/scheduler-вызова `ingest_source`/`sync_sources_to_db` —
+  Phase 3 даёт только библиотечный слой, вызываемый явно (из тестов); сам
+  APScheduler-процесс `worker` (ADR-0001/ADR-0007) — Phase 6.
+- Telethon-путь Telegram-адаптера не перенесён (см. выше) — пересмотреть,
+  если понадобится исторический backfill или более высокий лимит постов.
+
+---
+
 ## 2026-11-28 — Phase 1 (Target Architecture)
 
 Выполнено по прямому указанию пользователя после того, как он указал на

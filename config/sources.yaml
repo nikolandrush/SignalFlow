@@ -1,0 +1,35 @@
+# Example Source Registry config (spec section 13). These are PLACEHOLDER
+# entries, not real production sources — replace endpoint/channel with real
+# values before use. `domain_key` values must already exist as Domain rows
+# (seeded separately; not created implicitly by this file).
+#
+# adapter: "rss" needs `endpoint` (feed URL).
+# adapter: "telegram_html" needs `adapter_config.channel` (or `endpoint`).
+sources:
+  - key: example-official-rss
+    name: "Example official source (placeholder)"
+    source_group: official
+    adapter: rss
+    endpoint: "https://example.org/feed.xml"
+    domains:
+      - domain_key: economy
+        determination_method: manual
+
+  - key: example-aggregator-telegram
+    name: "Example aggregator Telegram channel (placeholder)"
+    source_group: aggregator
+    adapter: telegram_html
+    adapter_config:
+      channel: "example_channel"
+    # No static domain association on purpose: this source demonstrates the
+    # dynamic domain-gate path (ingestion/domain_gate.py) instead.
+
+  - key: example-agent-network-telegram
+    name: "Example agent-network analyst channel (placeholder)"
+    source_group: agent_network
+    adapter: telegram_html
+    adapter_config:
+      channel: "example_analyst_channel"
+    domains:
+      - domain_key: political
+        determination_method: manual

@@ -32,6 +32,10 @@ class Source(TimestampMixin, Base):
     __tablename__ = "sources"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    # Stable config-driven identity (matches Domain.key/Topic.key), so the
+    # Source Registry config loader (ingestion/config_loader.py) can upsert
+    # idempotently instead of duplicating rows on every reload.
+    key: Mapped[str] = mapped_column(String(128), unique=True, nullable=False)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     source_group: Mapped[SourceGroup] = mapped_column(
         Enum(SourceGroup, name="source_group"), nullable=False

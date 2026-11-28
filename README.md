@@ -21,12 +21,13 @@ Running log of decisions and progress:
 
 ## Status
 
-Phase 0 (discovery/inventory), Phase 1 (target architecture) and Phase 2
-(project foundation) are in place. The cascade engine, clustering, LLM
-gateway business logic and scheduled analysis (Phases 3–8) are not yet
-implemented — current code provides the project skeleton, a data model
-reviewed against the architecture, health checks and local dev environment
-only.
+Phase 0 (discovery/inventory), Phase 1 (target architecture), Phase 2
+(project foundation) and Phase 3 (ingestion & Source Registry) are in
+place: a config-driven Source Registry, RSS and Telegram-HTML-mirror
+adapters, and the early domain gate (static + dynamic) actually ingest and
+gate articles end-to-end against a real Postgres. The cascade engine,
+clustering, LLM gateway business logic and scheduled analysis (Phases
+4–8) are not yet implemented.
 
 ## Requirements
 
@@ -60,6 +61,24 @@ curl http://localhost:8000/health   # liveness
 curl http://localhost:8000/ready    # readiness — pings Postgres, Qdrant, Ollama
 ```
 
+## Source Registry
+
+`config/sources.yaml` declares sources as data (spec §13) — see the file
+for the format; its three entries are placeholders, not real production
+sources. Loading it requires the referenced `Domain` rows to already
+exist. Example:
+
+```python
+from signalflow.ingestion.config_loader import load_sources_config, sync_sources_to_db
+
+entries = load_sources_config(Path("config/sources.yaml"))
+await sync_sources_to_db(session, entries)  # idempotent — safe to re-run
+```
+
+There is no CLI/scheduled wiring for this yet (Phase 3 only implements
+Source Registry + adapters + domain gate as a library; scheduling is
+Phase 6/ADR-0007).
+
 ## Running tests
 
 ```bash
@@ -79,7 +98,7 @@ src/signalflow/
   db/               SQLAlchemy models + async session (PostgreSQL = source of truth, spec §10)
   vectorstore/      Qdrant adapter, embedding-model/dimension mismatch guard
   llm_gateway/      provider-agnostic LLM interface + Ollama adapter (spec §8.1)
-  ingestion/        source adapters (Phase 3, not yet implemented)
+  ingestion/        Source Registry, RSS/Telegram adapters, early domain gate (Phase 3, done)
   processing/       normalization, canonical URL, hashing/SimHash, NER, embeddings (Phase 4)
   classification/   cascade relevance decision engine + Triage LLM (Phase 4)
   clustering/       multi-label topics, event clustering, temporal links (Phase 5)

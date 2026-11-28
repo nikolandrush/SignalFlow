@@ -72,7 +72,7 @@ docstring-заглушками после Phase 2; реализация — по
 | `core` | конфигурация (`Settings`), без бизнес-логики | 2 (готово) |
 | `db` | ORM-модели, engine/session, миграции | 2 (готово, этот документ формализует) |
 | `observability` | structured logging (готово), OTel traces/metrics (ADR-0008) | 2 (logging) / 7 (traces/metrics) |
-| `ingestion` | source adapters, domain gate на парсинге (ADR-0009) | 3 |
+| `ingestion` | Source Registry (config-driven), adapters (RSS, Telegram HTML mirror), domain gate (ADR-0009) | 3 (готово) |
 | `processing` | нормализация, canonical URL, hashing/SimHash, feature extraction | 4 |
 | `classification` | cascade relevance engine (ADR-0010), Triage LLM вызов | 4 |
 | `clustering` | event clustering, membership, temporal links, история | 5 |

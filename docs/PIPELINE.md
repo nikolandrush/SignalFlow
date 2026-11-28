@@ -14,10 +14,14 @@ relevance выполняется **до** кластеризации. Табли
 - **Модуль:** `ingestion` (adapters per source), domain gate — ADR-0009.
 - **Вход:** конфигурация `Source`/`SourceDomain` (ручное сопоставление домена
   по странице/каналу) ИЛИ лёгкая модель/правило, если домен заранее неизвестен.
-- **Выход:** строка `Article` с `domain_determination_method`,
-  `domain_gate_passed`, `source_id`, `url`, `ingested_at`. Если
-  `domain_gate_passed = false`, запись сохраняется (для аудита/метрик
-  возраста источника, §14), но **не** передаётся на этап 2+.
+- **Выход:** строка `Article` (`source_id`, `url`, `ingested_at`) + одна
+  строка `ArticleDomain` на каждый домен, который gate рассмотрел
+  (`article_id`, `domain_id`, `determination_method`, `passed`,
+  `confidence` — per-domain, не единый флаг на статье, см.
+  `docs/DATA_MODEL.md` Amendments Phase 3). Статья без ни одной
+  `ArticleDomain.passed = true` сохраняется (для аудита/метрик возраста
+  источника, §14), но **не** передаётся на этап 5+ для соответствующего
+  домена.
 - **Идемпотентность:** `uq_article_source_url` (source_id, url) — повторный
   pull того же URL от того же источника не создаёт вторую строку. Это
   guard против повторной постановки в очередь, а не дедупликация между
