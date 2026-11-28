@@ -20,6 +20,8 @@ erDiagram
 
     ARTICLE }o--|| CANONICAL_SOURCE : "resolves to"
     ARTICLE }o--o| ARTICLE : "reposted_from"
+    ARTICLE ||--o{ ARTICLE_DOMAIN : "gated per domain"
+    DOMAIN ||--o{ ARTICLE_DOMAIN : "scopes"
     ARTICLE ||--o{ ARTICLE_TOPIC : "labeled"
     TOPIC ||--o{ ARTICLE_TOPIC : "labels"
     ARTICLE ||--o{ ARTICLE_ENTITY : "mentions"
