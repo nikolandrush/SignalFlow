@@ -1,5 +1,85 @@
 # Implementation Log
 
+## 2026-11-28 — Phase 1 (Target Architecture)
+
+Выполнено по прямому указанию пользователя после того, как он указал на
+несогласованность предыдущего шага: Phase 2 была сделана без Phase 1, схема
+БД взята прямо из §10 ТЗ без архитектурного разбора. Эта запись закрывает
+тот разрыв.
+
+### Что сделано
+
+- `docs/ARCHITECTURE.md` — системный контекст, деплой (3 процесса:
+  `api`/`worker`/`analysis-worker` из одного образа), границы модулей,
+  cross-cutting (observability, security), открытые риски.
+- `docs/PIPELINE.md` — все 11 этапов §4 с контрактами вход/выход и правилом
+  идемпотентности на каждом, явно зафиксирован порядок: domain gate (этап 1)
+  отдельно от cascade relevance (этап 5), cascade relevance строго до
+  clustering (этап 7) — требование §1.2 п.2/п.4. Детализированы 7 подзадач
+  scheduled analysis (§7.2) с явным отказом от "Dense network" как входа
+  (подтверждённо не существует, Phase 0).
+- `docs/DATA_MODEL.md` — ERD (mermaid), разбор каждой таблицы против §10 и
+  находок Phase 0, два сознательных отличия от буквальной номенклатуры §10
+  (объединение ClusterRelation/TemporalLink в одну таблицу с enum-типом;
+  "Article" вместо "Article/Publication"), дизайн коллекций Qdrant
+  (point id = article id, без отдельных векторов кластеров — агрегация на
+  запрос), явные зафиксированные ограничения (нет DB-level инварианта
+  domain_id/topic_id согласованности, нет unique на ClusterRelation).
+- `docs/DECISIONS.md` — 10 ADR: монолит+3 процесса (ADR-0001),
+  Postgres+Qdrant без pgvector (ADR-0002), Ollama через provider-интерфейс
+  (ADR-0003), профили моделей без дефолтного тега (ADR-0004), единый способ
+  эмбеддингов через Ollama (ADR-0005), GPU model manager с per-GPU учётом
+  (ADR-0006), scheduler без message broker (ADR-0007), observability-стек
+  (ADR-0008), domain gate отдельно от cascade (ADR-0009, формализация
+  задним числом существующего разделения в схеме), cascade engine как
+  многосигнальный комбинатор, не "keywords→LLM" (ADR-0010). Каждая — с
+  1–2 рассмотренными и отклонёнными альтернативами, как требует §17.
+- **Amendment к схеме Phase 2** (единственная найденная структурная
+  проблема): `RelevanceDecision` допускала `domain_id IS NULL AND topic_id
+  IS NULL` — решение без контекста, что противоречит §5.2. Добавлен
+  `CHECK (domain_id IS NOT NULL OR topic_id IS NOT NULL)` в модель
+  (`src/signalflow/db/models/relevance.py`) и миграция
+  `3c36e86bab16_add_relevance_decision_context_check.py` (написана вручную —
+  Alembic autogenerate не детектирует изменения CheckConstraint). Применена
+  к локальной БД, проверена `\d relevance_decisions`.
+- README.md обновлён: статус включает Phase 1, ссылки на новые документы,
+  "Notes on scope" переписан — схема не "provisional pending Phase 1",
+  а "reviewed in Phase 1".
+- Остальная схема Phase 2 — проверена против ТЗ и находок Phase 0 и оставлена
+  без изменений: уже соответствует многодоменности, multi-label/multi-cluster,
+  раздельным метрикам надёжности, истории решений.
+
+### Проверки, пройденные на этом шаге
+
+- `uv run alembic upgrade head` — миграция применилась чисто.
+- `psql \d relevance_decisions` — CHECK constraint присутствует.
+- `uv run pytest` — 5/5 зелёные (без изменений по сравнению с Phase 2 — схема
+  не менялась структурно, только добавлен constraint).
+- `uv run ruff check src tests alembic` — чисто.
+- `uv run mypy src` — чисто, 33 файла.
+
+### Репозиторий
+
+- Подключён GitHub-репозиторий `git@github.com:nikolandrush/SignalFlow.git`
+  как `origin` (ранее созданный пользователем, содержал только placeholder
+  README). Существующий Phase 0+2 код слит с этим README без потери истории
+  исходного коммита.
+- Созданы и запушены ветки `main` (стабильная) и `dev` (интеграционная).
+  Рабочий процесс изменён по указанию пользователя: каждая фаза — в
+  отдельной ветке от `dev`, слияние — через Pull Request, а не прямые
+  коммиты в `dev`. Эта запись сделана в ветке `phase-1-architecture`.
+
+### Что осталось
+
+- Phases 3–8 — не реализованы (как и раньше).
+- Два DB-уровневых инварианта сознательно не добавлены как constraint'ы
+  (см. `docs/DATA_MODEL.md`, "Известные ограничения") — пересмотреть, если
+  на практике возникнет дрейф данных.
+- Dashboard-технология (Phase 7) и точные per-GPU VRAM лимиты (Phase 6) —
+  отложенные решения, см. `docs/ARCHITECTURE.md` §10.
+
+---
+
 ## 2026-11-28 — Phase 0 (Discovery & Inventory) + Phase 2 (Project Foundation)
 
 Выполнено по прямому указанию пользователя: Phase 1 (Target Architecture

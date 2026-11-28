@@ -11,15 +11,22 @@ runtime.
 Full specification: [`doc/SIGNALFLOW_CLAUDE_CODE_SPEC.md`](doc/SIGNALFLOW_CLAUDE_CODE_SPEC.md).
 Source inventory from the SPEKTR/Pugach predecessor projects:
 [`docs/SOURCE_INVENTORY.md`](docs/SOURCE_INVENTORY.md).
+Architecture, pipeline, data model and ADRs:
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md),
+[`docs/PIPELINE.md`](docs/PIPELINE.md),
+[`docs/DATA_MODEL.md`](docs/DATA_MODEL.md),
+[`docs/DECISIONS.md`](docs/DECISIONS.md).
 Running log of decisions and progress:
 [`docs/IMPLEMENTATION_LOG.md`](docs/IMPLEMENTATION_LOG.md).
 
 ## Status
 
-Phase 0 (discovery/inventory) and Phase 2 (project foundation) are in place.
-The cascade engine, clustering, LLM gateway business logic and scheduled
-analysis (Phases 3–8) are not yet implemented — current code provides the
-project skeleton, data model, health checks and local dev environment only.
+Phase 0 (discovery/inventory), Phase 1 (target architecture) and Phase 2
+(project foundation) are in place. The cascade engine, clustering, LLM
+gateway business logic and scheduled analysis (Phases 3–8) are not yet
+implemented — current code provides the project skeleton, a data model
+reviewed against the architecture, health checks and local dev environment
+only.
 
 ## Requirements
 
@@ -86,8 +93,11 @@ docs/                SOURCE_INVENTORY.md, IMPLEMENTATION_LOG.md
 
 ## Notes on scope
 
-PostgreSQL schema here (section 10 entities: Source, Article, EventCluster,
-RelevanceDecision, AnalysisRun, etc.) is a provisional starting model taken
-directly from spec §10/§13, not a full Phase 1 architecture pass — Phase 1
-(ADRs, detailed data model rationale) was explicitly deferred per direct
-user instruction to prioritize Phase 0 and Phase 2 first.
+The PostgreSQL schema (section 10 entities: Source, Article, EventCluster,
+RelevanceDecision, AnalysisRun, etc.) built during Phase 2 has since been
+reviewed against the architecture in Phase 1 — see
+[`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) for the entity-by-entity
+rationale and the one amendment it produced (a CHECK constraint on
+`relevance_decisions`). Service decomposition, storage, LLM/model-routing,
+GPU management, scheduler and observability decisions are recorded as ADRs
+in [`docs/DECISIONS.md`](docs/DECISIONS.md).

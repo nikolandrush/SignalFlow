@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import Enum, Float, ForeignKey, Text
+from sqlalchemy import CheckConstraint, Enum, Float, ForeignKey, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -21,6 +21,12 @@ from signalflow.db.models.enums import RelevanceDecisionGroup
 
 class RelevanceDecision(TimestampMixin, Base):
     __tablename__ = "relevance_decisions"
+    __table_args__ = (
+        CheckConstraint(
+            "domain_id IS NOT NULL OR topic_id IS NOT NULL",
+            name="ck_relevance_decision_has_context",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     article_id: Mapped[uuid.UUID] = mapped_column(
