@@ -1,0 +1,72 @@
+x-app-env: &app-env
+  SIGNALFLOW_ENV: ${SIGNALFLOW_ENV:-development}
+  SIGNALFLOW_LOG_LEVEL: ${SIGNALFLOW_LOG_LEVEL:-INFO}
+  SIGNALFLOW_LOG_FORMAT: ${SIGNALFLOW_LOG_FORMAT:-json}
+  SIGNALFLOW_DB_HOST: postgres
+  SIGNALFLOW_DB_PORT: 5432
+  SIGNALFLOW_DB_NAME: ${SIGNALFLOW_DB_NAME:-signalflow}
+  SIGNALFLOW_DB_USER: ${SIGNALFLOW_DB_USER:-signalflow}
+  SIGNALFLOW_DB_PASSWORD: ${SIGNALFLOW_DB_PASSWORD:-change-me}
+  SIGNALFLOW_QDRANT_URL: http://qdrant:6333
+  # Ollama is NOT part of this compose stack (spec §8.1) — it runs as a
+  # separate inference runtime, reachable at a configurable URL. On Linux
+  # with a host-installed Ollama, http://host.docker.internal:11434 works
+  # if extra_hosts below is kept; otherwise point this at the real host/IP.
+  SIGNALFLOW_OLLAMA_BASE_URL: ${SIGNALFLOW_OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+  SIGNALFLOW_MODEL_TRIAGE: ${SIGNALFLOW_MODEL_TRIAGE:-}
+  SIGNALFLOW_MODEL_FAST: ${SIGNALFLOW_MODEL_FAST:-}
+  SIGNALFLOW_MODEL_HEAVY: ${SIGNALFLOW_MODEL_HEAVY:-}
+  SIGNALFLOW_MODEL_EMBEDDING: ${SIGNALFLOW_MODEL_EMBEDDING:-}
+  SIGNALFLOW_EMBEDDING_DIM: ${SIGNALFLOW_EMBEDDING_DIM:-1024}
+  SIGNALFLOW_SCHEDULER_TIMEZONE: ${SIGNALFLOW_SCHEDULER_TIMEZONE:-UTC}
+  SIGNALFLOW_SCHEDULER_RUN_TIMES: ${SIGNALFLOW_SCHEDULER_RUN_TIMES:-02:00,13:30}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${SIGNALFLOW_DB_NAME:-signalflow}
+      POSTGRES_USER: ${SIGNALFLOW_DB_USER:-signalflow}
+      POSTGRES_PASSWORD: ${SIGNALFLOW_DB_PASSWORD:-change-me}
+    ports:
+      - "${SIGNALFLOW_DB_PORT:-5432}:5432"
+    volumes:
+      - signalflow_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${SIGNALFLOW_DB_USER:-signalflow}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  qdrant:
+    image: qdrant/qdrant:v1.12.4
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - signalflow_qdrant_storage:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    environment:
+      <<: *app-env
+    ports:
+      - "${SIGNALFLOW_API_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  signalflow_pgdata:
+  signalflow_qdrant_storage:

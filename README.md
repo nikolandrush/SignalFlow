@@ -1,2 +1,93 @@
 # SignalFlow
-Configurable Intelligence Platform for collecting, processing, correlating, and analyzing heterogeneous information streams. Identifies significant events, assesses data reliability, builds situational awareness, and forecasts event development. Supports multiple domains (military, political, economic, etc.) via configuration, not hard-coded logic.
+
+Configurable Intelligence Platform for collecting, correlating and analyzing
+multi-source signals: official sources, news aggregators/Telegram channels,
+and an agent network of early/unverified signals. Cascades cheap relevance
+checks before any LLM call, clusters events across days, builds an
+argument/evidence graph, and runs scheduled deep analysis (cluster
+verification, storylines, scenarios, forecasts) through a local Ollama
+runtime.
+
+Full specification: [`doc/SIGNALFLOW_CLAUDE_CODE_SPEC.md`](doc/SIGNALFLOW_CLAUDE_CODE_SPEC.md).
+Source inventory from the SPEKTR/Pugach predecessor projects:
+[`docs/SOURCE_INVENTORY.md`](docs/SOURCE_INVENTORY.md).
+Running log of decisions and progress:
+[`docs/IMPLEMENTATION_LOG.md`](docs/IMPLEMENTATION_LOG.md).
+
+## Status
+
+Phase 0 (discovery/inventory) and Phase 2 (project foundation) are in place.
+The cascade engine, clustering, LLM gateway business logic and scheduled
+analysis (Phases 3–8) are not yet implemented — current code provides the
+project skeleton, data model, health checks and local dev environment only.
+
+## Requirements
+
+- Python 3.12+
+- [`uv`](https://docs.astral.sh/uv/) for dependency management
+- Docker + Docker Compose (PostgreSQL, Qdrant)
+- A separately running [Ollama](https://ollama.com) instance (NOT started by
+  this project's docker-compose — see spec §8.1: inference runtime is
+  external, reachable via `SIGNALFLOW_OLLAMA_BASE_URL`)
+
+## Local setup
+
+```bash
+cp .env.example .env
+# edit .env: set DB password, Qdrant URL, Ollama URL, and verified model tags
+# (do not assume a default model tag — see spec §8.2 and docs/SOURCE_INVENTORY.md)
+
+uv sync --extra dev
+
+docker compose up -d postgres qdrant
+
+uv run alembic upgrade head
+
+uv run uvicorn signalflow.main:app --reload --port 8000
+```
+
+Check the service:
+
+```bash
+curl http://localhost:8000/health   # liveness
+curl http://localhost:8000/ready    # readiness — pings Postgres, Qdrant, Ollama
+```
+
+## Running tests
+
+```bash
+uv run pytest
+```
+
+## Common commands
+
+See the [`Makefile`](Makefile): `make install`, `make test`, `make lint`,
+`make up`, `make down`, `make migrate`, `make revision msg="..."`.
+
+## Project layout
+
+```
+src/signalflow/
+  core/            settings (pydantic-settings, env-driven — spec §18 "не зашивай в код")
+  db/               SQLAlchemy models + async session (PostgreSQL = source of truth, spec §10)
+  vectorstore/      Qdrant adapter, embedding-model/dimension mismatch guard
+  llm_gateway/      provider-agnostic LLM interface + Ollama adapter (spec §8.1)
+  ingestion/        source adapters (Phase 3, not yet implemented)
+  processing/       normalization, canonical URL, hashing/SimHash, NER, embeddings (Phase 4)
+  classification/   cascade relevance decision engine + Triage LLM (Phase 4)
+  clustering/       multi-label topics, event clustering, temporal links (Phase 5)
+  argument_graph/   argument & evidence mapping (Phase 5)
+  scheduler/        scheduled deep analysis (Phase 6)
+  api/              FastAPI app, health/readiness routes
+alembic/            database migrations
+tests/              unit + integration tests
+docs/                SOURCE_INVENTORY.md, IMPLEMENTATION_LOG.md
+```
+
+## Notes on scope
+
+PostgreSQL schema here (section 10 entities: Source, Article, EventCluster,
+RelevanceDecision, AnalysisRun, etc.) is a provisional starting model taken
+directly from spec §10/§13, not a full Phase 1 architecture pass — Phase 1
+(ADRs, detailed data model rationale) was explicitly deferred per direct
+user instruction to prioritize Phase 0 and Phase 2 first.
