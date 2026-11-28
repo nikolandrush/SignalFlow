@@ -8,7 +8,7 @@ argument/evidence graph, and runs scheduled deep analysis (cluster
 verification, storylines, scenarios, forecasts) through a local Ollama
 runtime.
 
-Full specification: [`doc/SIGNALFLOW_CLAUDE_CODE_SPEC.md`](doc/SIGNALFLOW_CLAUDE_CODE_SPEC.md).
+Full specification: [`docs/SIGNALFLOW_CLAUDE_CODE_SPEC.md`](docs/SIGNALFLOW_CLAUDE_CODE_SPEC.md).
 Source inventory from the SPEKTR/Pugach predecessor projects:
 [`docs/SOURCE_INVENTORY.md`](docs/SOURCE_INVENTORY.md).
 Architecture, pipeline, data model and ADRs:
